@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodeJudge - Automated Code Grading</title>
+<style>
+  :root {
+    --ink:#0f172a; --bg:#f1f5f9; --card:#ffffff; --line:#e2e8f0; --muted:#64748b;
+    --green:#16a34a; --green-bg:#dcfce7; --red:#dc2626; --red-bg:#fee2e2;
+    --amber:#b45309; --amber-bg:#fef3c7; --blue:#2563eb; --blue-bg:#dbeafe; --grey-bg:#e2e8f0;
+    --mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Courier New", monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 "Segoe UI", system-ui, -apple-system, Arial, sans-serif; }
+  header { background:var(--ink); color:#fff; display:flex; align-items:center; gap:24px; padding:0 24px; height:56px; }
+  header .logo { font-weight:700; font-size:18px; letter-spacing:.3px; }
+  header .logo span { color:#4ade80; font-family:var(--mono); }
+  nav { display:flex; gap:4px; flex:1; }
+  nav button { background:none; border:0; color:#cbd5e1; padding:8px 14px; border-radius:8px; cursor:pointer; font-size:14px; }
+  nav button:hover { background:#1e293b; color:#fff; }
+  nav button.active { background:#1e293b; color:#4ade80; }
+  .who { font-size:13px; color:#cbd5e1; display:flex; align-items:center; gap:12px; }
+  .who b { color:#fff; }
+  main { max-width:1000px; margin:24px auto; padding:0 20px 60px; }
+  h2 { margin:0 0 4px; font-size:22px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(290px,1fr)); gap:16px; }
+  .grid .card { margin:0; display:flex; flex-direction:column; gap:10px; }
+  .grid h3 { margin:0; font-size:17px; }
+  .meta { color:var(--muted); font-size:13px; display:flex; gap:14px; flex-wrap:wrap; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .spacer { flex:1; }
+  button.btn { background:var(--ink); color:#fff; border:0; border-radius:8px; padding:9px 16px; font-size:14px; cursor:pointer; font-weight:600; }
+  button.btn:hover { background:#1e293b; }
+  button.btn:disabled { opacity:.6; cursor:wait; }
+  button.green { background:var(--green); } button.green:hover { background:#15803d; }
+  button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); } button.ghost:hover { background:var(--bg); }
+  button.danger { background:#fff; color:var(--red); border:1px solid #fecaca; } button.danger:hover { background:var(--red-bg); }
+  input, select, textarea { font:inherit; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px; background:#fff; color:var(--ink); }
+  input:focus, select:focus, textarea:focus { outline:2px solid #86efac; border-color:var(--green); }
+  textarea { width:100%; resize:vertical; }
+  textarea.code, pre, .mono { font-family:var(--mono); font-size:13px; }
+  textarea.code { min-height:240px; tab-size:4; background:#0f172a; color:#e2e8f0; border-color:#0f172a; }
+  label { font-weight:600; font-size:13px; display:block; margin-bottom:4px; }
+  pre { background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:10px; margin:0; white-space:pre-wrap; word-break:break-word; max-height:220px; overflow:auto; }
+  pre.err { background:var(--red-bg); border-color:#fecaca; color:#7f1d1d; }
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); padding:8px 10px; border-bottom:1px solid var(--line); }
+  td { padding:10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr.click { cursor:pointer; } tr.click:hover td { background:#f8fafc; }
+  .badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:12px; font-weight:700; white-space:nowrap; }
+  .b-green { background:var(--green-bg); color:#166534; } .b-red { background:var(--red-bg); color:#991b1b; }
+  .b-amber { background:var(--amber-bg); color:var(--amber); } .b-blue { background:var(--blue-bg); color:#1e40af; }
+  .b-grey { background:var(--grey-bg); color:#334155; }
+  .score { font-size:36px; font-weight:800; line-height:1; }
+  .bar { height:10px; background:var(--grey-bg); border-radius:99px; overflow:hidden; }
+  .bar > div { height:100%; background:var(--green); border-radius:99px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:700px) { .two { grid-template-columns:1fr; } header { flex-wrap:wrap; height:auto; padding:10px 16px; } }
+  .login { max-width:380px; margin:12vh auto; }
+  .login h1 { margin:0 0 4px; } .login .logo span { color:var(--green); font-family:var(--mono); }
+  .error { color:var(--red); font-weight:600; margin-top:10px; min-height:20px; }
+  .testrow { border:1px solid var(--line); border-radius:10px; padding:12px; margin-bottom:10px; background:#f8fafc; }
+  .rank1 td { background:#fefce8; }
+  .empty { text-align:center; color:var(--muted); padding:30px; }
+  details summary { cursor:pointer; color:var(--blue); font-size:13px; }
+  .toast { position:fixed; bottom:20px; right:20px; background:var(--ink); color:#fff; padding:12px 18px; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ------------------------------------------------------------------ helpers */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token = localStorage.getItem('cj_token');
+let me = null;
+let languages = ['java'];
+
+async function api(path, method = 'GET', body) {
+  const res = await fetch('/api/' + path, {
+    method,
+    headers: token ? { 'X-Token': token } : {},
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (res.status === 401 && me) { logout(true); }
+    throw new Error(data.error || 'Request failed');
+  }
+  return data;
+}
+
+function toast(msg) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg; document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2800);
+}
+
+const STATUS = {
+  PASSED: ['Passed', 'b-green'], ACCEPTED: ['Accepted', 'b-green'], PARTIAL: ['Partial credit', 'b-amber'],
+  FAILED: ['Failed', 'b-red'], TIME_LIMIT_EXCEEDED: ['Time Limit Exceeded', 'b-amber'],
+  COMPILATION_ERROR: ['Compilation Error', 'b-red'], RUNTIME_ERROR: ['Runtime Error', 'b-red']
+};
+const badge = s => { const [t, c] = STATUS[s] || [s, 'b-grey']; return `<span class="badge ${c}">${t}</span>`; };
+const when = ms => new Date(ms).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+const setMain = html => { $('#main').innerHTML = html; window.scrollTo(0, 0); };
+
+/* --------------------------------------------------------------------- auth */
+function renderLogin(err = '') {
+  $('#app').innerHTML = `
+    <div class="card login">
+      <h1 class="logo">Code<span>Judge</span></h1>
+      <p class="sub">Automated code testing &amp; grading. Log in or create a student account.</p>
+      <label>Username</label><input id="u" style="width:100%" autocomplete="username">
+      <label style="margin-top:12px">Password</label><input id="p" type="password" style="width:100%" autocomplete="current-password">
+      <div class="row" style="margin-top:16px">
+        <button class="btn green" onclick="doAuth('login')">Log in</button>
+        <button class="btn ghost" onclick="doAuth('register')">Register as student</button>
+      </div>
+      <div class="error" id="err">${esc(err)}</div>
+      <p class="sub" style="font-size:12px;margin:8px 0 0">Instructor demo account: <b>teacher</b> / <b>teacher123</b></p>
+    </div>`;
+  $('#p').addEventListener('keydown', e => { if (e.key === 'Enter') doAuth('login'); });
+}
+
+async function doAuth(kind) {
+  try {
+    const d = await api(kind, 'POST', { username: $('#u').value, password: $('#p').value });
+    token = d.token; localStorage.setItem('cj_token', token);
+    me = { username: d.username, role: d.role };
+    startApp();
+  } catch (e) { $('#err').textContent = e.message; }
+}
+
+function logout(silent) {
+  if (!silent) api('logout', 'POST').catch(() => {});
+  token = null; me = null; localStorage.removeItem('cj_token'); renderLogin();
+}
+
+/* -------------------------------------------------------------------- shell */
+async function startApp() {
+  try { languages = await api('languages'); } catch (e) {}
+  const teacher = me.role === 'INSTRUCTOR';
+  $('#app').innerHTML = `
+    <header>
+      <div class="logo">Code<span>Judge</span></div>
+      <nav id="nav">
+        <button data-v="assignments">Assignments</button>
+        <button data-v="history">${teacher ? 'All Submissions' : 'My Submissions'}</button>
+        <button data-v="leaderboard">Leaderboard</button>
+        ${teacher ? '<button data-v="create">Create Assignment</button><button data-v="dashboard">Dashboard</button>' : ''}
+      </nav>
+      <div class="who"><span><b>${esc(me.username)}</b> (${teacher ? 'instructor' : 'student'})</span>
+        <button class="btn ghost" style="padding:5px 12px" onclick="logout()">Log out</button></div>
+    </header>
+    <main id="main"></main>`;
+  $('#nav').addEventListener('click', e => { if (e.target.dataset.v) go(e.target.dataset.v); });
+  go('assignments');
+}
+
+function go(view, arg) {
+  document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('active', b.dataset.v === view));
+  ({ assignments: showAssignments, history: showHistory, leaderboard: showLeaderboard,
+     create: showCreate, dashboard: showDashboard })[view](arg);
+}
+
+/* -------------------------------------------------------------- assignments */
+async function showAssignments() {
+  const list = await api('assignments');
+  const teacher = me.role === 'INSTRUCTOR';
+  setMain(`<h2>Assignments</h2><p class="sub">Pick an assignment, submit your code, and get instant feedback.</p>
+    <div class="grid">${list.map(a => {
+      const st = a.myBest < 0 ? '<span class="badge b-grey">Not attempted</span>'
+        : a.myBest === a.maxScore ? '<span class="badge b-green">Solved</span>'
+        : `<span class="badge b-amber">Best ${a.myBest}/${a.maxScore}</span>`;
+      return `<div class="card"><h3>${esc(a.title)}</h3>
+        <div class="meta"><span>${a.maxScore} pts</span><span>${a.tests.length} tests</span><span>${a.timeLimitMs} ms limit</span></div>
+        <div class="row">${st}<span class="spacer"></span>
+          ${teacher ? `<button class="btn danger" onclick="removeAssignment('${a.id}')">Delete</button>` : ''}
+          <button class="btn" onclick="openAssignment('${a.id}')">Open</button></div></div>`;
+    }).join('') || '<div class="card empty">No assignments yet.</div>'}</div>`);
+}
+
+async function removeAssignment(id) {
+  if (!confirm('Delete this assignment and all its submissions?')) return;
+  await api('assignments/' + id, 'DELETE'); toast('Assignment deleted'); showAssignments();
+}
+
+async function openAssignment(id) {
+  const a = await api('assignments/' + id);
+  const visible = a.tests.filter(t => !t.hidden);
+  const hidden = a.tests.length - visible.length;
+  setMain(`
+    <div class="row" style="margin-bottom:8px"><button class="btn ghost" onclick="go('assignments')">&larr; Back</button></div>
+    <div class="card">
+      <h2>${esc(a.title)}</h2>
+      <div class="meta" style="margin-bottom:12px"><span>${a.maxScore} points</span><span>Time limit ${a.timeLimitMs} ms per test</span><span>${hidden} hidden test${hidden === 1 ? '' : 's'}</span></div>
+      <div style="white-space:pre-wrap">${esc(a.description)}</div>
+    </div>
+    <div class="card"><b>Sample tests</b>
+      ${visible.map((t, i) => `<div class="two" style="margin-top:10px">
+        <div><label>Input #${i + 1}</label><pre>${esc(t.input)}</pre></div>
+        <div><label>Expected output</label><pre>${esc(t.expected)}</pre></div></div>`).join('') || '<p class="sub">All tests are hidden.</p>'}
+    </div>
+    <div class="card"><b>Your solution</b>
+      <div class="row" style="margin:10px 0">
+        <select id="lang">${languages.map(l => `<option value="${l}">${l === 'java' ? 'Java (class must be public)' : 'Python 3'}</option>`).join('')}</select>
+        <input type="file" id="file" accept=".java,.py,.txt">
+      </div>
+      <textarea id="code" class="code" spellcheck="false" placeholder="Paste your code here or choose a file..."></textarea>
+      <div class="row" style="margin-top:12px">
+        <button class="btn green" id="submitBtn" onclick="submitCode('${a.id}')">Submit &amp; Grade</button>
+        <span class="sub" id="status" style="margin:0"></span>
+      </div>
+    </div>
+    <div id="result"></div>`);
+  $('#file').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    $('#code').value = await f.text();
+    if (f.name.endsWith('.py') && languages.includes('python')) $('#lang').value = 'python';
+    if (f.name.endsWith('.java')) $('#lang').value = 'java';
+  });
+  $('#code').addEventListener('keydown', e => {
+    if (e.key === 'Tab') { e.preventDefault(); const t = e.target, s = t.selectionStart;
+      t.value = t.value.slice(0, s) + '    ' + t.value.slice(t.selectionEnd); t.selectionStart = t.selectionEnd = s + 4; }
+  });
+}
+
+async function submitCode(assignmentId) {
+  const btn = $('#submitBtn');
+  btn.disabled = true; $('#status').textContent = 'Compiling and running your code...';
+  try {
+    const s = await api('submit', 'POST', { assignmentId, language: $('#lang').value, code: $('#code').value });
+    $('#status').textContent = '';
+    $('#result').innerHTML = resultHtml(s);
+    $('#result').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { $('#status').textContent = ''; toast(e.message); }
+  btn.disabled = false;
+}
+
+/* ------------------------------------------------------------------ results */
+function resultHtml(s) {
+  const pct = s.maxScore ? Math.round(100 * s.score / s.maxScore) : 0;
+  const passed = s.results.filter(r => r.status === 'PASSED').length;
+  const ce = s.results.find(r => r.status === 'COMPILATION_ERROR');
+  return `<div class="card">
+    <div class="row" style="gap:24px">
+      <div><div class="score">${s.score}<span style="font-size:18px;color:var(--muted)"> / ${s.maxScore}</span></div><div class="sub" style="margin:0">points</div></div>
+      <div style="flex:1;min-width:180px"><div class="row" style="margin-bottom:8px">${badge(s.status)}
+        <span class="meta">${passed}/${s.results.length} tests passed &middot; ${s.totalTimeMs} ms total &middot; ${esc(s.language)}</span></div>
+        <div class="bar"><div style="width:${pct}%"></div></div></div>
+    </div>
+    ${ce ? `<p style="margin:16px 0 6px"><b>Compiler output</b></p><pre class="err">${esc(ce.message)}</pre>` : `
+    <table style="margin-top:14px"><thead><tr><th>#</th><th>Test</th><th>Result</th><th>Time</th><th>Points</th></tr></thead><tbody>
+      ${s.results.map(r => `<tr><td>${r.index}</td><td>${r.hidden ? '&#128274; Hidden' : 'Sample'}</td><td>${badge(r.status)}</td>
+        <td>${r.timeMs} ms</td><td>${r.earned}/${r.max}</td></tr>
+        ${!r.hidden && r.status !== 'PASSED' ? `<tr><td></td><td colspan="4">
+          <div class="two"><div><label>Input</label><pre>${esc(r.input)}</pre></div><div><label>Expected</label><pre>${esc(r.expected)}</pre></div></div>
+          <label style="margin-top:8px">Your output</label><pre>${esc(r.actual) || '(no output)'}</pre>
+          ${r.message ? `<label style="margin-top:8px">Message</label><pre class="err">${esc(r.message)}</pre>` : ''}</td></tr>` : ''}`).join('')}
+    </tbody></table>`}
+    ${s.code ? `<details style="margin-top:14px"><summary>View submitted code</summary><pre style="margin-top:8px">${esc(s.code)}</pre></details>` : ''}
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ history */
+async function showHistory() {
+  const list = await api('submissions');
+  const teacher = me.role === 'INSTRUCTOR';
+  setMain(`<h2>${teacher ? 'All submissions' : 'My submissions'}</h2><p class="sub">Click a row to see the full test-by-test report.</p>
+    <div class="card" style="padding:8px 12px">${list.length ? `<table><thead><tr><th>When</th>${teacher ? '<th>Student</th>' : ''}<th>Assignment</th><th>Lang</th><th>Result</th><th>Score</th><th>Time</th></tr></thead><tbody>
+      ${list.map(s => `<tr class="click" onclick="openSubmission('${s.id}')"><td>${when(s.createdAt)}</td>${teacher ? `<td>${esc(s.username)}</td>` : ''}
+        <td>${esc(s.assignmentTitle)}</td><td>${esc(s.language)}</td><td>${badge(s.status)}</td><td>${s.score}/${s.maxScore}</td><td>${s.totalTimeMs} ms</td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty">No submissions yet.</div>'}</div><div id="detail"></div>`);
+}
+
+async function openSubmission(id) {
+  const s = await api('submissions/' + id);
+  $('#detail').innerHTML = `<h2 style="margin:20px 0 10px">${esc(s.assignmentTitle)} <span class="sub" style="font-size:14px">by ${esc(s.username)}, ${when(s.createdAt)}</span></h2>` + resultHtml(s);
+  $('#detail').scrollIntoView({ behavior: 'smooth' });
+}
+
+/* ------------------------------------------------------------- leaderboard */
+async function showLeaderboard(selected) {
+  const list = await api('assignments');
+  if (!list.length) return setMain('<div class="card empty">No assignments yet.</div>');
+  const id = selected || list[0].id;
+  const rows = await api('leaderboard/' + id);
+  setMain(`<h2>Leaderboard</h2><p class="sub">Ranked by best score, then by fastest total run time.</p>
+    <div class="row" style="margin-bottom:14px"><select id="lb" onchange="showLeaderboard(this.value)">
+      ${list.map(a => `<option value="${a.id}" ${a.id === id ? 'selected' : ''}>${esc(a.title)}</option>`).join('')}</select></div>
+    <div class="card" style="padding:8px 12px">${rows.length ? `<table><thead><tr><th>Rank</th><th>Student</th><th>Best score</th><th>Run time</th><th>Language</th><th>Attempts</th></tr></thead><tbody>
+      ${rows.map(r => `<tr class="${r.rank === 1 ? 'rank1' : ''}"><td><b>${r.rank === 1 ? '&#127942; 1' : r.rank}</b></td><td>${esc(r.username)}</td>
+        <td>${r.score}/${r.maxScore}</td><td>${r.totalTimeMs} ms</td><td>${esc(r.language)}</td><td>${r.attempts}</td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty">No student submissions yet. Be the first!</div>'}</div>`);
+}
+
+/* ------------------------------------------------- instructor: create + stats */
+function testRowHtml(t = {}) {
+  return `<div class="testrow"><div class="two">
+      <div><label>Input (stdin)</label><textarea class="t-in mono" rows="2">${esc(t.input || '')}</textarea></div>
+      <div><label>Expected output</label><textarea class="t-out mono" rows="2">${esc(t.expected || '')}</textarea></div></div>
+    <div class="row" style="margin-top:8px"><label style="margin:0"><input type="checkbox" class="t-hid" ${t.hidden ? 'checked' : ''}> Hidden from students</label>
+      <label style="margin:0 0 0 12px">Points <input type="number" class="t-pts" value="${t.points ?? 10}" min="0" style="width:80px"></label>
+      <span class="spacer"></span><button class="btn danger" onclick="this.closest('.testrow').remove()">Remove</button></div></div>`;
+}
+
+function showCreate() {
+  setMain(`<h2>Create assignment</h2><p class="sub">Write the problem, then add visible and hidden test cases.</p>
+    <div class="card">
+      <label>Title</label><input id="a-title" style="width:100%">
+      <label style="margin-top:12px">Description</label><textarea id="a-desc" rows="5"></textarea>
+      <label style="margin-top:12px">Time limit per test (ms)</label><input id="a-limit" type="number" value="2000" min="100" max="30000">
+    </div>
+    <div class="card"><div class="row" style="margin-bottom:12px"><b>Test cases</b><span class="spacer"></span>
+      <button class="btn ghost" onclick="$('#tests').insertAdjacentHTML('beforeend', testRowHtml())">+ Add test</button></div>
+      <div id="tests">${testRowHtml({ hidden: false })}${testRowHtml({ hidden: true })}</div></div>
+    <button class="btn green" onclick="saveAssignment()">Save assignment</button>`);
+}
+
+async function saveAssignment() {
+  const tests = [...document.querySelectorAll('.testrow')].map(r => ({
+    input: $('.t-in', r).value, expected: $('.t-out', r).value,
+    hidden: $('.t-hid', r).checked, points: parseInt($('.t-pts', r).value) || 0 }));
+  try {
+    await api('assignments', 'POST', { title: $('#a-title').value, description: $('#a-desc').value,
+      timeLimitMs: parseInt($('#a-limit').value) || 2000, tests });
+    toast('Assignment created'); go('assignments');
+  } catch (e) { toast(e.message); }
+}
+
+async function showDashboard() {
+  const st = await api('stats');
+  const chips = obj => Object.entries(obj).map(([k, v]) => `<span style="margin-right:8px">${badge(k)} <b>${v}</b></span>`).join('') || '<span class="sub">none yet</span>';
+  setMain(`<h2>Instructor dashboard</h2><p class="sub">${st.totalSubmissions} submissions so far.</p>
+    <div class="card"><b>Class performance per assignment</b>
+      ${st.perAssignment.map(a => `<div style="margin-top:14px"><div class="row"><span>${esc(a.title)}</span><span class="spacer"></span>
+        <span class="meta">${a.students} students &middot; ${a.fullMarks} full marks &middot; ${a.submissions} submissions</span></div>
+        <div class="row"><div class="bar" style="flex:1"><div style="width:${a.avgPercent}%"></div></div><b style="width:48px;text-align:right">${a.avgPercent}%</b></div></div>`).join('') || '<p class="sub">No assignments.</p>'}</div>
+    <div class="two"><div class="card"><b>Outcomes</b><div style="margin-top:10px;line-height:2.2">${chips(st.byStatus)}</div></div>
+    <div class="card"><b>Languages</b><div style="margin-top:10px;line-height:2.2">${Object.entries(st.byLanguage).map(([k, v]) => `<span class="badge b-blue" style="margin-right:8px">${esc(k)}: ${v}</span>`).join('') || '<span class="sub">none yet</span>'}</div></div></div>`);
+}
+
+/* -------------------------------------------------------------------- boot */
+(async function boot() {
+  if (token) {
+    try { me = await api('me'); startApp(); return; } catch (e) { token = null; localStorage.removeItem('cj_token'); }
+  }
+  renderLogin();
+})();
+</script>
+</body>
+</html>
